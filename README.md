@@ -46,6 +46,54 @@ Philox and ChaCha12 can start at a chosen block. Philox produces four 32-bit
 words per block and ChaCha12 produces sixteen. The block counters wrap at
 their stated widths. The streams are intended for reproducible tests.
 
+## Performance
+
+On an AMD Ryzen Threadripper 7970X, Bazel took **3.18 µs** to turn a shard
+number into its first 64-bit SplitMix64 output. MT19937 took **642 µs** for
+the same operation, including initialization of its 624-word state. With
+the generator already initialized, Bazel took 1.8–13.2 µs per 64-bit draw.
+
+These are per-operation times from the best of five runs on Bazel 9.3.0,
+starlark-rs 0.14.2 (commit `4ab492790e`), and native Rust built in release
+mode with rustc 1.98.1. The setup workload constructs a generator for each of
+2,048 consecutive seeds and takes its first 64-bit output. The stream workload
+takes 16,384 consecutive 64-bit outputs after one warm-up draw. The runner
+subtracts the interpreter timing overhead and checks that all three backends
+produce matching output checksums for each workload. [Native benchmark dependencies](benchmark/native/Cargo.toml)
+
+### Construction and first 64-bit draw
+
+| Generator | Bazel | starlark-rs | Native | Bazel vs native |
+| --- | ---: | ---: | ---: | ---: |
+| SplitMix64 | 3,180 ns | 1,862 ns | 1.26 ns | 2,530× |
+| MT19937 | 642,425 ns | 540,833 ns | 2,747.03 ns | 234× |
+| PCG32 | 7,463 ns | 4,190 ns | 1.47 ns | 5,070× |
+| xorshift32 | 5,054 ns | 2,789 ns | 1.05 ns | 4,809× |
+| xoshiro256++ | 11,838 ns | 7,829 ns | 4.52 ns | 2,617× |
+| Philox4x32-10 | 12,402 ns | 9,744 ns | 10.02 ns | 1,238× |
+| ChaCha12 | 79,787 ns | 62,421 ns | 67.61 ns | 1,180× |
+
+### 64-bit draw from an existing generator
+
+| Generator | Bazel | starlark-rs | Native | Bazel vs native |
+| --- | ---: | ---: | ---: | ---: |
+| SplitMix64 | 1,797 ns | 862 ns | 0.80 ns | 2,260× |
+| MT19937 | 4,987 ns | 2,540 ns | 2.20 ns | 2,264× |
+| PCG32 | 5,623 ns | 2,793 ns | 2.09 ns | 2,694× |
+| xorshift32 | 4,285 ns | 2,023 ns | 2.50 ns | 1,711× |
+| xoshiro256++ | 2,997 ns | 1,550 ns | 0.73 ns | 4,094× |
+| Philox4x32-10 | 7,109 ns | 4,102 ns | 5.53 ns | 1,286× |
+| ChaCha12 | 13,181 ns | 8,726 ns | 1.76 ns | 7,481× |
+
+To reproduce on Linux, build the starlark-rs CLI from the measured revision.
+That revision includes the fix that promotes overflowing shifts to big
+integers. [starlark-rs shift fix](https://github.com/meta/starlark-rust/commit/4ab492790e)
+
+```shell
+cargo install --root .tmp/benchmark-tools --git https://github.com/meta/starlark-rust --rev 4ab492790e starlark_bin
+python3 benchmark/run.py --starlark .tmp/benchmark-tools/bin/starlark
+```
+
 ## Development
 
 The module requires Bazel 8.2.0 or later. The generator sources have no
@@ -73,14 +121,4 @@ dependencies. The root test suite also runs Buildifier.
 ```shell
 (cd examples && bazel test //...)
 bazel run //bazel:buildifier
-```
-
-The Linux benchmark reports construction plus the first 64-bit draw and the
-cost of drawing repeatedly from an existing generator. It measures both in
-Bazel's Starlark interpreter.
-
-```shell
-cd benchmark
-bazel build --repo_env=PRNGS_BENCH_RUN="$(date +%s%N)" //:results
-cat bazel-bin/results.tsv
 ```

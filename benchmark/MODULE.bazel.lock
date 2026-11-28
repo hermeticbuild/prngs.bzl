@@ -190,7 +190,7 @@
   "moduleExtensions": {
     "//:bench.bzl%bench": {
       "general": {
-        "bzlTransitiveDigest": "Ue0zPu7Qw6ajHxZDMTZHV0gui4JFcu7Xotv4cus4sS8=",
+        "bzlTransitiveDigest": "d3YHyt9lBRaVFa4oWLnxvrvHQ2hIKFYriOjeMJZNT48=",
         "usagesDigest": "/CLLwt1G0QFHzt3mhCJkiB1LhZkwQcfW5Yx6nzpAdBs=",
         "recordedInputs": [
           "REPO_MAPPING:,prngs.bzl prngs.bzl+"

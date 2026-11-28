@@ -1,17 +1,8 @@
 """Measures seed setup and stream draws in Bazel's Starlark interpreter."""
 
-load("@prngs.bzl", "prngs")
+load(":workload.bzl", "GENERATORS", "seed_checksum", "stream_checksum")
 
-# type _Source = struct[{"getrandbits": Callable[[int], int]}]
-_GENERATORS = [
-    ("splitmix64", prngs.splitmix64),
-    ("mt19937", prngs.mt19937),
-    ("pcg32", prngs.pcg32),
-    ("xorshift32", prngs.xorshift32),
-    ("xoshiro256pp", prngs.xoshiro256pp),
-    ("philox4x32_10", prngs.philox4x32_10),
-    ("chacha12", prngs.chacha12),
-]
+# type _Factory = Callable[[int], struct[{"getrandbits": Callable[[int], int]}]]
 
 def _now_ns(ctx):
     # type: (repository_ctx) -> int
@@ -21,35 +12,45 @@ def _now_ns(ctx):
     return int(result.stdout.strip())
 
 def _seeds_ns(ctx, create, count):
-    # type: (repository_ctx, Callable[[int], _Source], int) -> int
+    # type: (repository_ctx, _Factory, int) -> tuple[int, int]
     start = _now_ns(ctx)
-    for seed in range(1, count + 1):
-        create(seed).getrandbits(64)
-    return _now_ns(ctx) - start
+    checksum = seed_checksum(create, count)
+    return (_now_ns(ctx) - start, checksum)
 
 def _draws_ns(ctx, create, count):
-    # type: (repository_ctx, Callable[[int], _Source], int) -> int
+    # type: (repository_ctx, _Factory, int) -> tuple[int, int]
     rng = create(1)
     rng.getrandbits(64)
     start = _now_ns(ctx)
-    for _ in range(count):
-        rng.getrandbits(64)
-    return _now_ns(ctx) - start
+    checksum = stream_checksum(rng.getrandbits, count)
+    return (_now_ns(ctx) - start, checksum)
+
+def _setting(ctx, name, default):
+    # type: (repository_ctx, str, int) -> int
+    raw = ctx.getenv(name)
+    value = default if raw == None else int(raw)
+    if value <= 0:
+        fail(name + " must be positive")
+    return value
 
 def _results_impl(ctx):
     # type: (repository_ctx) -> None
     ctx.getenv("PRNGS_BENCH_RUN")
-    seeds = 2048
-    draws = 16384
-    rows = ["generator\tseed and first 64 bits (ns)\t64-bit stream draw (ns)"]
-    for name, create in _GENERATORS:
-        overhead = min([_seeds_ns(ctx, create, 0) for _ in range(3)])
-        seed_time = min([_seeds_ns(ctx, create, seeds) for _ in range(3)])
-        draw_time = min([_draws_ns(ctx, create, draws) for _ in range(3)])
-        rows.append("{}\t{}\t{}".format(
+    seeds = _setting(ctx, "PRNGS_BENCH_SEEDS", 2048)
+    draws = _setting(ctx, "PRNGS_BENCH_DRAWS", 16384)
+    repeat = _setting(ctx, "PRNGS_BENCH_REPEAT", 5)
+    rows = ["generator\tseed_ns\tdraw_ns\tseed_checksum\tdraw_checksum"]
+    for name, create in GENERATORS.items():
+        seed_overhead = min([_seeds_ns(ctx, create, 0)[0] for _ in range(repeat)])
+        draw_overhead = min([_draws_ns(ctx, create, 0)[0] for _ in range(repeat)])
+        seed_time, seed_check = min([_seeds_ns(ctx, create, seeds) for _ in range(repeat)])
+        draw_time, draw_check = min([_draws_ns(ctx, create, draws) for _ in range(repeat)])
+        rows.append("{}\t{}\t{}\t{}\t{}".format(
             name,
-            max(0, seed_time - overhead) // seeds,
-            max(0, draw_time - overhead) // draws,
+            (seed_time - seed_overhead) // seeds,
+            (draw_time - draw_overhead) // draws,
+            seed_check,
+            draw_check,
         ))
 
     ctx.file("results.tsv", "\n".join(rows) + "\n")
