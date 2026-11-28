@@ -3,6 +3,7 @@
 load(":source.bzl", "MASK32", "check_uint", "word_source")
 
 def xorshift32(seed):
+    # type: (int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a xorshift32 generator.
 
     Args:
@@ -17,6 +18,7 @@ def xorshift32(seed):
     state = [seed]
 
     def next_word():
+        # type: () -> int
         word = state[0]
         word ^= (word << 13) & MASK32
         word ^= word >> 17

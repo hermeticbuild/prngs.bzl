@@ -7,6 +7,7 @@ module(
 # Consumers need only the Starlark sources.
 bazel_dep(name = "aspect_rules_py", version = "1.11.2", dev_dependency = True)
 bazel_dep(name = "bazel_skylib", version = "1.9.2", dev_dependency = True)
+bazel_dep(name = "buildifier_prebuilt", version = "10.1.0", dev_dependency = True)
 bazel_dep(name = "rules_python", version = "1.7.0", dev_dependency = True)
 
 interpreters = use_extension(
@@ -14,6 +15,8 @@ interpreters = use_extension(
     "python_interpreters",
     dev_dependency = True,
 )
+
+# ty: ignore[non-static-type]
 interpreters.toolchain(
     is_default = True,
     python_version = "3.14",
@@ -30,7 +33,9 @@ uv = use_extension(
     "uv",
     dev_dependency = True,
 )
-uv.declare_hub(hub_name = "pypi")
+uv.declare_hub(hub_name = "pypi")  # ty: ignore[non-static-type]
+
+# ty: ignore[non-static-type]
 uv.project(
     default_build_dependencies = [],
     hub_name = "pypi",

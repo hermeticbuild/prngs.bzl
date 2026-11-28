@@ -1,0 +1,45 @@
+load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@prngs.bzl", "prngs")
+
+write_file(
+    name = "samples",
+    out = "samples.txt",
+    content = [
+        "shard 0 " + str(prngs.splitmix64(0).getrandbits(64)),
+        "shard 1 " + str(prngs.splitmix64(1).getrandbits(64)),
+        "mt19937 %x" % prngs.mt19937(0).getrandbits(32),
+        "pcg32 %x" % prngs.pcg32(
+            42,
+            stream = 54,
+        ).getrandbits(32),
+        "xorshift32 %x" % prngs.xorshift32(1).getrandbits(32),
+        "xoshiro256++ %x" % prngs.xoshiro256pp(0).getrandbits(64),
+        "philox %x" % prngs.philox4x32_10(
+            0,
+            counter = 1,
+        ).getrandbits(32),
+        "chacha12 %x" % prngs.chacha12(0).getrandbits(64),
+    ],
+)
+
+write_file(
+    name = "expected",
+    out = "expected.txt",
+    content = [
+        "shard 0 16294208416658607535",
+        "shard 1 10451216379200822465",
+        "mt19937 d82c07cd",
+        "pcg32 a15c02b7",
+        "xorshift32 42021",
+        "xoshiro256++ 53175d61490b23df",
+        "philox f8e4cca4",
+        "chacha12 53f955076a9af49b",
+    ],
+)
+
+diff_test(
+    name = "samples_test",
+    file1 = ":expected",
+    file2 = ":samples",
+)

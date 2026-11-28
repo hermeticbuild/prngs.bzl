@@ -5,6 +5,7 @@ load(":source.bzl", "MASK32", "MASK64", "check_uint", "word_source")
 _MULTIPLIER = 6364136223846793005
 
 def pcg32(seed, stream = 0):
+    # type: (int, int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a PCG32 generator.
 
     Args:
@@ -22,6 +23,7 @@ def pcg32(seed, stream = 0):
     state = [((increment + seed) * _MULTIPLIER + increment) & MASK64]
 
     def next_word():
+        # type: () -> int
         previous = state[0]
         state[0] = (previous * _MULTIPLIER + increment) & MASK64
         word = ((previous ^ (previous >> 18)) >> 27) & MASK32

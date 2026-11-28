@@ -59,8 +59,28 @@ Bazel checks known-answer vectors for every generator in its own interpreter.
 The Python harness imports the unchanged `.bzl` implementations through
 `bazel/python/starlark_finder.py`. Hypothesis compares MT19937 with CPython's
 `random.Random` and compares PCG32, Philox4x32-10, and ChaCha12 with RandomGen's
-native implementations. [CPython reference](https://github.com/python/cpython/blob/3.14/Modules/_randommodule.c), [RandomGen references](https://bashtage.github.io/randomgen/bit_generators/index.html)
+native implementations. The suite also checks xoshiro256++ against xoshiro256**'s
+native state transition, xorshift32 against its C-derived transition matrix,
+and SplitMix64 by reversing its output mixer. [CPython reference](https://github.com/python/cpython/blob/3.14/Modules/_randommodule.c), [RandomGen references](https://bashtage.github.io/randomgen/bit_generators/index.html)
 
 ```shell
 uv run --locked --group test python -m bazel.python.pytest_shim -p bazel.python.starlark_finder tests
+```
+
+Run the consumer tests separately to check the public load without development
+dependencies. The root test suite also runs Buildifier.
+
+```shell
+(cd examples && bazel test //...)
+bazel run //bazel:buildifier
+```
+
+The Linux benchmark reports construction plus the first 64-bit draw and the
+cost of drawing repeatedly from an existing generator. It measures both in
+Bazel's Starlark interpreter.
+
+```shell
+cd benchmark
+bazel build --repo_env=PRNGS_BENCH_RUN="$(date +%s%N)" //:results
+cat bazel-bin/results.tsv
 ```

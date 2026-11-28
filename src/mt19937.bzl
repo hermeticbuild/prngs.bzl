@@ -10,11 +10,16 @@ _LOWER_MASK = 0x7fffffff
 _MATRIX_A = 0x9908b0df
 
 def _initialize(seed):
+    # type: (object) -> list[int]
+    if type(seed) != "int":
+        fail("seed must be an int")
+
     # CPython uses the magnitude as little-endian 32-bit seed words.
     # Hex chunks avoid interpreter limits on shifts by large counts.
     seed_hex = "%x" % (-seed if seed < 0 else seed)
     key = [int(seed_hex[max(0, end - 8):end], 16) for end in range(len(seed_hex), 0, -8)]
 
+    # type: list[int]
     state = [19650218]
     for index in range(1, _N):
         previous = state[-1]
@@ -47,6 +52,7 @@ def _initialize(seed):
     return state
 
 def _twist(state):
+    # type: (list[int]) -> None
     # Wrapped indices intentionally refer to words already updated in this pass.
     for index in range(_N):
         high = state[index] & _UPPER_MASK
@@ -56,6 +62,7 @@ def _twist(state):
         state[index] = state[(index + _M) % _N] ^ (joined >> 1) ^ correction
 
 def mt19937(seed):
+    # type: (int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates an independent, deterministic MT19937 generator.
 
     Args:
@@ -66,13 +73,11 @@ def mt19937(seed):
         returns an integer in [0, 2**k). A zero width returns 0 without drawing.
         Create and use the generator within the same Starlark evaluation.
     """
-    if type(seed) != "int":
-        fail("seed must be an int")
-
     state = _initialize(seed)
     cursor = [_N]
 
     def _next_word():
+        # type: () -> int
         index = cursor[0]
         if index == _N:
             _twist(state)

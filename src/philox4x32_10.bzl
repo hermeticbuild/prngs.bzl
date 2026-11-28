@@ -3,6 +3,7 @@
 load(":source.bzl", "MASK32", "block_source", "check_uint")
 
 def philox4x32_10(seed, counter = 0):
+    # type: (int, int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a Philox4x32-10 generator at the given block counter.
 
     Args:
@@ -17,6 +18,8 @@ def philox4x32_10(seed, counter = 0):
     check_uint(counter, 128, "counter")
 
     def block_at(index):
+        # type: (int) -> list[int]
+        # type: list[int]
         words = [(index >> (32 * i)) & MASK32 for i in range(4)]
         key0 = seed & MASK32
         key1 = seed >> 32

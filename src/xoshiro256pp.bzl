@@ -4,6 +4,7 @@ load(":source.bzl", "MASK64", "rotl", "word_source")
 load(":splitmix64.bzl", "splitmix64")
 
 def xoshiro256pp(seed):
+    # type: (int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a xoshiro256++ generator.
 
     Args:
@@ -16,6 +17,7 @@ def xoshiro256pp(seed):
     state = [seeder.getrandbits(64) for _ in range(4)]
 
     def next_word():
+        # type: () -> int
         rotated = rotl((state[0] + state[3]) & MASK64, 23, 64, MASK64)
         result = (rotated + state[0]) & MASK64
         shifted = (state[1] << 17) & MASK64

@@ -1,8 +1,8 @@
-"""Differential properties for PCG32, Philox4x32-10, and ChaCha12."""
+"""Differential and arithmetic properties of the compact PRNGs."""
 
 import pytest
 from hypothesis import example, given, strategies as st
-from randomgen import PCG32, ChaCha, Philox
+from randomgen import PCG32, ChaCha, Philox, Xoshiro256
 
 from bazel.python.starlark_finder import StarlarkFail
 from prngs import prngs
@@ -12,6 +12,22 @@ MASK64 = (1 << 64) - 1
 MASK128 = (1 << 128) - 1
 UINT64 = st.integers(0, MASK64)
 WIDTHS = st.lists(st.integers(0, 600), min_size=1, max_size=30)
+WORD_COUNTS = st.integers(2, 64)
+
+# Marsaglia's C recurrence evaluated on each input 1 << bit.
+XORSHIFT32_BASIS = (
+    0x00042021, 0x00084042, 0x00108084, 0x00210108,
+    0x00420231, 0x00840462, 0x010808C4, 0x02101188,
+    0x04202310, 0x08404620, 0x10808C40, 0x21011880,
+    0x42023100, 0x84046200, 0x0808C400, 0x10118800,
+    0x20231000, 0x40462021, 0x808C4042, 0x01080084,
+    0x02100108, 0x04200210, 0x08400420, 0x10800840,
+    0x21001080, 0x42002100, 0x84004200, 0x08008400,
+    0x10010800, 0x20021000, 0x40042000, 0x80084000,
+)
+
+SPLITMIX_INVERSE_FIRST = pow(0xBF58476D1CE4E5B9, -1, 1 << 64)
+SPLITMIX_INVERSE_SECOND = pow(0x94D049BB133111EB, -1, 1 << 64)
 
 
 def assert_matches_reference(rng, reference, widths):
@@ -60,6 +76,58 @@ def test_chacha12(seed, stream, counter, widths):
     # vectors also cover full-width stream IDs and 64-bit block rollover.
     reference = ChaCha(counter=16 * (counter | (stream << 64)), key=seed, rounds=12)
     assert_matches_reference(prngs.chacha12(seed, stream, counter), reference, widths)
+
+
+def undo_right_xor(word, shift):
+    result = 0
+    for offset in range(0, 64, shift):
+        result ^= word >> offset
+    return result
+
+
+@given(seed=UINT64, count=WORD_COUNTS)
+def test_splitmix64_recovers_arithmetic_progression(seed, count):
+    rng = prngs.splitmix64(seed)
+    for index in range(1, count + 1):
+        # Invert the output permutation and compare with the closed form
+        # of the state progression.
+        word = undo_right_xor(rng.getrandbits(64), 31)
+        word = undo_right_xor((word * SPLITMIX_INVERSE_SECOND) & MASK64, 27)
+        state = undo_right_xor((word * SPLITMIX_INVERSE_FIRST) & MASK64, 30)
+        assert state == (seed + index * 0x9E3779B97F4A7C15) & MASK64
+
+
+@given(seed=UINT64, count=WORD_COUNTS)
+def test_xoshiro256pp(seed, count):
+    seeder = prngs.splitmix64(seed)
+    reference = Xoshiro256(seed=0)
+    state = reference.state
+    state["s"] = [seeder.getrandbits(64) for _ in range(4)]
+    reference.state = state
+    rng = prngs.xoshiro256pp(seed)
+
+    # RandomGen's xoshiro256** has the same state transition as ++.
+    for _ in range(count):
+        first, _, _, last = map(int, reference.state["s"])
+        wrapped = (first + last) & MASK64
+        high, low = divmod(wrapped * (1 << 23), 1 << 64)
+        assert rng.getrandbits(64) == (first + low + high) & MASK64
+        reference.random_raw()
+
+
+@given(seed=st.integers(1, (1 << 32) - 1), count=WORD_COUNTS)
+def test_xorshift32(seed, count):
+    rng = prngs.xorshift32(seed)
+    expected = seed
+    for _ in range(count):
+        # The transition is linear over GF(2). XOR the C outputs for the
+        # set bits to compute a full transition from the basis vectors.
+        word = 0
+        for bit, output in enumerate(XORSHIFT32_BASIS):
+            if expected & (1 << bit):
+                word ^= output
+        expected = word
+        assert rng.getrandbits(32) == expected
 
 
 @given(shards=st.lists(UINT64, min_size=2, max_size=40, unique=True))

@@ -4,6 +4,7 @@ MASK32 = (1 << 32) - 1
 MASK64 = (1 << 64) - 1
 
 def check_uint(value, bits, name):
+    # type: (int, int, str) -> None
     """Checks that a caller-supplied argument fits in an unsigned word.
 
     Args:
@@ -15,6 +16,7 @@ def check_uint(value, bits, name):
         fail("%s must be an unsigned %d-bit int" % (name, bits))
 
 def rotl(word, count, bits, mask):
+    # type: (int, int, int, int) -> int
     """Rotates an unsigned word left by count bits.
 
     Args:
@@ -29,6 +31,7 @@ def rotl(word, count, bits, mask):
     return ((word << count) | (word >> (bits - count))) & mask
 
 def word_source(next_word, word_bits):
+    # type: (Callable[[], int], int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Wraps a stream of unsigned words in a getrandbits API.
 
     Args:
@@ -40,6 +43,7 @@ def word_source(next_word, word_bits):
     """
 
     def getrandbits(k):
+        # type: (int) -> int
         if type(k) != "int" or k < 0:
             fail("bit count must be a non-negative int")
         if k == 0:
@@ -62,6 +66,7 @@ def word_source(next_word, word_bits):
     return struct(getrandbits = getrandbits)
 
 def block_source(block_at, block_words, counter, counter_bits):
+    # type: (Callable[[int], list[int]], int, int, int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Wraps a counter-based sequence of blocks of 32-bit words.
 
     Args:
@@ -75,9 +80,12 @@ def block_source(block_at, block_words, counter, counter_bits):
     """
     counter_mask = (1 << counter_bits) - 1
     position = [counter, block_words]
+
+    # type: list[list[int]]
     block = [[]]
 
     def next_word():
+        # type: () -> int
         index = position[1]
         if index == block_words:
             block[0] = block_at(position[0])

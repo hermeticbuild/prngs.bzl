@@ -1,0 +1,6 @@
+genrule(
+    name = "results",
+    srcs = ["@prngs_bench_results//:results.tsv"],
+    outs = ["results.tsv"],
+    cmd = "cp $< $@",
+)

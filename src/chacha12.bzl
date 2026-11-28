@@ -5,6 +5,7 @@ load(":source.bzl", "MASK32", "block_source", "check_uint", "rotl")
 _CONSTANTS = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574]
 
 def _quarter_round(words, a, b, c, d):
+    # type: (list[int], int, int, int, int) -> None
     words[a] = (words[a] + words[b]) & MASK32
     words[d] = rotl(words[d] ^ words[a], 16, 32, MASK32)
     words[c] = (words[c] + words[d]) & MASK32
@@ -15,6 +16,7 @@ def _quarter_round(words, a, b, c, d):
     words[b] = rotl(words[b] ^ words[c], 7, 32, MASK32)
 
 def chacha12(seed, stream = 0, counter = 0):
+    # type: (int, int, int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a ChaCha12 generator.
 
     Args:
@@ -32,6 +34,7 @@ def chacha12(seed, stream = 0, counter = 0):
     nonce = [stream & MASK32, stream >> 32]
 
     def block_at(index):
+        # type: (int) -> list[int]
         initial = prefix + [index & MASK32, index >> 32] + nonce
         words = list(initial)
         for _ in range(6):

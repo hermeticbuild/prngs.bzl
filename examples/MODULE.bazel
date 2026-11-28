@@ -1,0 +1,9 @@
+module(name = "prngs_examples")
+
+bazel_dep(name = "prngs.bzl")
+local_path_override(
+    module_name = "prngs.bzl",
+    path = "..",
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.9.2")

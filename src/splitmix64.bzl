@@ -3,6 +3,7 @@
 load(":source.bzl", "MASK64", "check_uint", "word_source")
 
 def splitmix64(seed):
+    # type: (int) -> struct[{"getrandbits": Callable[[int], int]}]
     """Creates a SplitMix64 generator.
 
     Args:
@@ -15,6 +16,7 @@ def splitmix64(seed):
     state = [seed]
 
     def next_word():
+        # type: () -> int
         state[0] = (state[0] + 0x9e3779b97f4a7c15) & MASK64
         word = state[0]
         word = ((word ^ (word >> 30)) * 0xbf58476d1ce4e5b9) & MASK64

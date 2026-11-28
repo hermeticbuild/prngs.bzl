@@ -1,0 +1,10 @@
+module(name = "prngs_benchmark")
+
+bazel_dep(name = "prngs.bzl")
+local_path_override(
+    module_name = "prngs.bzl",
+    path = "..",
+)
+
+bench = use_extension("//:bench.bzl", "bench")
+use_repo(bench, "prngs_bench_results")
