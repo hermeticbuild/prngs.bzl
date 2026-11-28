@@ -1,0 +1,14 @@
+[project]
+name = "prngs-bzl"
+version = "0.0.0"
+description = "Test harness for the pure Starlark prngs.bzl library."
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+test = [
+    # Newer versions ship cp315-abi3.abi3t wheels unsupported by rules_py 1.11.x.
+    "hypothesis<6.165.8",
+    "pytest",
+    "randomgen==2.3.0",
+]

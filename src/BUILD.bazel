@@ -1,0 +1,10 @@
+exports_files([
+    "chacha12.bzl",
+    "mt19937.bzl",
+    "pcg32.bzl",
+    "philox4x32_10.bzl",
+    "source.bzl",
+    "splitmix64.bzl",
+    "xorshift32.bzl",
+    "xoshiro256pp.bzl",
+])

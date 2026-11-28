@@ -1,0 +1,31 @@
+load("//bazel/python:defs.bzl", "starlark_pytest")
+load(":known_answers.bzl", "prngs_known_answer_test")
+
+_BZL_SRCS = [
+    "//:prngs.bzl",
+    "//src:chacha12.bzl",
+    "//src:mt19937.bzl",
+    "//src:pcg32.bzl",
+    "//src:philox4x32_10.bzl",
+    "//src:source.bzl",
+    "//src:splitmix64.bzl",
+    "//src:xorshift32.bzl",
+    "//src:xoshiro256pp.bzl",
+]
+
+prngs_known_answer_test(name = "prngs_kat_test")
+
+starlark_pytest(
+    name = "test_mt19937",
+    size = "small",
+    srcs = ["test_mt19937.py"],
+    bzl_srcs = _BZL_SRCS,
+)
+
+starlark_pytest(
+    name = "test_prngs",
+    size = "small",
+    srcs = ["test_prngs.py"],
+    bzl_srcs = _BZL_SRCS,
+    deps = ["@pypi//randomgen"],
+)
